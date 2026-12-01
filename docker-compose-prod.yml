@@ -92,7 +92,7 @@ services:
       - theater_network
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
     container_name: minio-theater
     command: server --console-address ":9001" /data
     ports:
@@ -134,6 +134,7 @@ services:
       - "80:80"
     volumes:
       - ./configs/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./.deploy-status:/var/www/deploy:ro
     depends_on:
       - web
     env_file:

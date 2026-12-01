@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy the FastAPI revision published by GitHub Actions
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/src/mate-fastapi-release
+ExecStart=/bin/bash /usr/local/sbin/mate-fastapi-ec2-deploy /home/ubuntu/src/mate-fastapi-release
+TimeoutStartSec=20min

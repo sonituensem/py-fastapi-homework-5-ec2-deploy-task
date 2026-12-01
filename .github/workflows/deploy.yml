@@ -1,0 +1,50 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ec2-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.repository_owner == 'sonituensem'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_URL: http://13.63.80.173
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish revision for EC2
+        shell: bash
+        run: |
+          refs="repos/$GITHUB_REPOSITORY/git"
+          if gh api "$refs/ref/heads/deploy/ec2" --silent; then
+            gh api --method PATCH "$refs/refs/heads/deploy/ec2" \
+              -f sha="$GITHUB_SHA" -F force=false --silent
+          else
+            gh api --method POST "$refs/refs" \
+              -f ref=refs/heads/deploy/ec2 -f sha="$GITHUB_SHA" --silent
+          fi
+
+      - name: Verify the deployed revision and movie API
+        shell: bash
+        run: |
+          for attempt in {1..120}; do
+            revision=$(curl --fail --silent --max-time 5 "$APP_URL/deployment-revision") || revision=
+            if [[ "$revision" == "$GITHUB_SHA" ]]; then
+              curl --fail --silent --show-error --retry 3 --max-time 10 \
+                "$APP_URL/api/v1/theater/movies/?per_page=1" \
+                | jq --exit-status '.total_items > 0 and (.movies | length == 1)'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::EC2 did not report revision $GITHUB_SHA"
+          exit 1
